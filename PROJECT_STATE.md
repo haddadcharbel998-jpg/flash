@@ -1,0 +1,2 @@
+# Development status
+Experimental Aave V3 / V2-compatible router executor. No live deployment or signing functionality. Not audited. No profitability or fork execution evidence yet. Existing scanner unchanged. Contract only supports allowlisted standard ERC20 tokens and two distinct V2-compatible routers; no V3 adapter. Profit threshold is in loan-token units and must include externally estimated costs. No withdrawal function: prototype only, never fund or deploy to mainnet. CI compilation is not proof of execution.
