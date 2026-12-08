@@ -1,14 +1,19 @@
 import csv,json,time,urllib.request,os
-RPC="https://arb1.arbitrum.io/rpc"
+RPCS=["https://arbitrum-one-rpc.publicnode.com","https://arbitrum.llamarpc.com","https://1rpc.io/arb","https://arb1.arbitrum.io/rpc"]
 USDC="af88d065e77c8cc2239327c5edb3a432268e5831"
 WETH="82af49447d8a07e3bd95bd0d56f35241523fbab1"
 Q="0x61fFE014bA17989E743c5F6cB21bF9697530B21e"
 S="0x1b02da8cb0d097eb8d57a175b88c7d8b47997506"
 def rpc(method,params):
-    req=urllib.request.Request(RPC,json.dumps(dict(jsonrpc="2.0",id=1,method=method,params=params)).encode(),{"Content-Type":"application/json"})
-    with urllib.request.urlopen(req,timeout=15) as r: data=json.load(r)
-    if "error" in data: raise RuntimeError(data["error"])
-    return data["result"]
+    errors=[]
+    for url in RPCS:
+        try:
+            req=urllib.request.Request(url,json.dumps(dict(jsonrpc="2.0",id=1,method=method,params=params)).encode(),{"Content-Type":"application/json","User-Agent":"flash-research/1.0"})
+            with urllib.request.urlopen(req,timeout=8) as r: data=json.load(r)
+            if "error" in data: raise RuntimeError(data["error"])
+            return data["result"]
+        except Exception as e: errors.append(str(e))
+    raise RuntimeError("; ".join(errors))
 def word(x): return (hex(x)[2:] if isinstance(x,int) else x).zfill(64)
 def call(to,data,block): return rpc("eth_call",[{"to":to,"data":"0x"+data},block])[2:]
 def uni(a,b,n,fee,block):
@@ -34,3 +39,7 @@ if __name__=="__main__":
             try: scan(w)
             except Exception as e: w.writerow([time.time(),"","","","","","","RPC_ERROR "+str(e)])
             f.flush(); time.sleep(15)
+
+    with open("quotes.csv") as f:
+        if not any(r["status"]=="QUOTE_ONLY" for r in csv.DictReader(f)):
+            raise SystemExit("No valid market quotes; scan failed")
