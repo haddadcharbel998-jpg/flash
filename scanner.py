@@ -21,25 +21,31 @@ def uni(a,b,n,fee,block):
 def sushi(a,b,n,block):
     r=call(S,"d06ca61f"+"".join(map(word,[n,64,2,a,b])),block)
     return int(r[192:256],16)
+TOKENS={"WETH":WETH,"WBTC":"2f2a2543b76a4166549f7aab2e75bef0aefc5b0f","USDT":"fd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9"}
+C="0xc873fEcbd354f5A56E00E710B90EF4201db2448d"
+def camelot(a,b,n,block):
+    r=call(C,"d06ca61f"+"".join(map(word,[n,64,2,a,b])),block)
+    return int(r[192:256],16)
 def scan(w):
     block=rpc("eth_blockNumber",[])
-    for n in [1000,10000,100000]:
-        for fee in [500,3000]:
-            for route in ["uni-sushi","sushi-uni"]:
-                try:
-                    a=n*10**6
-                    out=sushi(WETH,USDC,uni(USDC,WETH,a,fee,block),block) if route=="uni-sushi" else uni(WETH,USDC,sushi(USDC,WETH,a,block),fee,block)
-                    w.writerow([time.time(),int(block,16),n,fee,route,out/1e6,(out-a)/1e6-n*.0005,"QUOTE_ONLY"])
-                except Exception as e: w.writerow([time.time(),int(block,16),n,fee,route,"","","ERROR "+str(e)])
+    venues={"uni100":lambda a,b,n:uni(a,b,n,100,block),"uni500":lambda a,b,n:uni(a,b,n,500,block),"uni3000":lambda a,b,n:uni(a,b,n,3000,block),"sushi":lambda a,b,n:sushi(a,b,n,block),"camelot":lambda a,b,n:camelot(a,b,n,block)}
+    for symbol,token in TOKENS.items():
+        for n in [100,500,1000,5000,10000,50000,100000]:
+            a=n*10**6
+            for buy,bq in venues.items():
+                try: mid=bq(USDC,token,a)
+                except Exception as e:
+                    w.writerow([int(block,16),symbol,n,buy,"","","","BUY_ERROR "+str(e)]);continue
+                for sell,sq in venues.items():
+                    if buy==sell: continue
+                    try:
+                        out=sq(token,USDC,mid)
+                        w.writerow([int(block,16),symbol,n,buy,sell,out/1e6,(out-a)/1e6-n*.0005,"QUOTE_ONLY"])
+                    except Exception as e: w.writerow([int(block,16),symbol,n,buy,sell,"","","SELL_ERROR "+str(e)])
 if __name__=="__main__":
     with open("quotes.csv","w",newline="") as f:
-        w=csv.writer(f); w.writerow(["unix_time","block","loan_usdc","uni_fee","route","returned_usdc","after_assumed_loan_fee_before_gas","status"])
-        end=time.monotonic()+int(os.getenv("SCAN_SECONDS","60"))
-        while time.monotonic()<end:
-            try: scan(w)
-            except Exception as e: w.writerow([time.time(),"","","","","","","RPC_ERROR "+str(e)])
-            f.flush(); time.sleep(15)
-
+        w=csv.writer(f);w.writerow(["block","token","loan_usdc","buy","sell","returned_usdc","after_assumed_loan_fee_before_gas","status"]);scan(w)
     with open("quotes.csv") as f:
-        if not any(r["status"]=="QUOTE_ONLY" for r in csv.DictReader(f)):
-            raise SystemExit("No valid market quotes; scan failed")
+        rows=[r for r in csv.DictReader(f) if r["status"]=="QUOTE_ONLY"]
+    print("VALID",len(rows),"POSITIVE",sum(float(r["after_assumed_loan_fee_before_gas"])>0 for r in rows))
+    if not rows: raise SystemExit("No valid quotes")
