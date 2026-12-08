@@ -1,0 +1,16 @@
+name: Atomic contract compilation
+on:
+  push:
+    branches: ['development/atomic-fork']
+    paths: ['src/**','test/**','foundry.toml','.github/workflows/atomic.yml']
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: forge build
+      - run: forge test -vvv
