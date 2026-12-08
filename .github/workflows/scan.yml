@@ -1,0 +1,28 @@
+name: Flash quote research
+on:
+  push:
+    paths:
+      - scanner.py
+      - .github/workflows/scan.yml
+  workflow_dispatch:
+  schedule:
+    - cron: '17,47 * * * *'
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan live quotes
+        run: python3 scanner.py
+        env:
+          SCAN_SECONDS: '60'
+      - name: Show results
+        run: cat quotes.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quotes
+          path: quotes.csv
+          retention-days: 7
