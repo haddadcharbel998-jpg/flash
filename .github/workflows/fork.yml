@@ -1,0 +1,30 @@
+name: Arbitrum fork rejection test
+on:
+  push:
+    branches: ['development/atomic-fork']
+    paths: ['test/**','.github/workflows/fork.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fork:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: Fork with public RPC fallback
+        shell: bash
+        run: |
+          set -o pipefail
+          for rpc in https://arbitrum-one-rpc.publicnode.com https://arb1.arbitrum.io/rpc; do
+            block=$(cast block-number --rpc-url "$rpc") || continue
+            echo "Fork block: $block" | tee fork.log
+            if timeout 180 forge test --match-contract ForkTest --fork-url "$rpc" --fork-block-number "$block" -vvvv 2>&1 | tee -a fork.log; then exit 0; fi
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fork-evidence
+          path: fork.log
